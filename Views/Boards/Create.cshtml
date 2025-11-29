@@ -1,0 +1,42 @@
+@model TaskFlow.Models.Board
+@{
+    ViewData["Title"] = "Créer un Tableau";
+}
+
+<h1>Créer un Nouveau Tableau</h1>
+
+<hr />
+<div class="row">
+    <div class="col-md-6">
+        <form asp-action="Create">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            
+            <div class="form-group mb-3">
+                <label asp-for="Name" class="control-label">Nom du Tableau *</label>
+                <input asp-for="Name" class="form-control" placeholder="Ex: Projet Web Application" />
+                <span asp-validation-for="Name" class="text-danger"></span>
+            </div>
+            
+            <div class="form-group mb-3">
+                <label asp-for="Description" class="control-label">Description</label>
+                <textarea asp-for="Description" class="form-control" rows="3" placeholder="Description optionnelle du projet"></textarea>
+                <span asp-validation-for="Description" class="text-danger"></span>
+            </div>
+            
+            <div class="form-group mb-3">
+                <label asp-for="Color" class="control-label">Couleur</label>
+                <input type="color" asp-for="Color" class="form-control form-control-color" value="#3498db" />
+                <span asp-validation-for="Color" class="text-danger"></span>
+            </div>
+            
+            <div class="form-group">
+                <input type="submit" value="Créer le Tableau" class="btn btn-primary" />
+                <a asp-action="Index" class="btn btn-secondary">Annuler</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}

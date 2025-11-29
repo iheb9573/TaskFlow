@@ -1,0 +1,692 @@
+@model TaskFlow.Models.Board
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1>@Model.Name</h1>
+        @if (!string.IsNullOrEmpty(Model.Description))
+        {
+            <p class="text-muted">@Model.Description</p>
+        }
+    </div>
+    <div>
+        <a asp-controller="Members" asp-action="Index" class="btn btn-outline-info btn-sm me-2">
+            <i class="bi bi-people"></i> Membres
+        </a>
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">
+            <i class="bi bi-gear"></i> Paramètres
+        </a>
+        <a asp-action="Index" class="btn btn-secondary">
+            <i class="bi bi-arrow-left"></i> Retour
+        </a>
+    </div>
+</div>
+
+<!-- Vue Kanban -->
+<div class="kanban-board-wrapper">
+    <div class="kanban-board" id="kanban-board">
+        @if (Model.Columns != null && Model.Columns.Any())
+        {
+            @foreach (var column in Model.Columns.OrderBy(c => c.Position))
+            {
+                <div class="kanban-column" data-column-id="@column.Id">
+                    <div class="kanban-column-header">
+                        <h5 class="kanban-column-title">@column.Name</h5>
+                        <span class="kanban-column-count">@(column.Tasks?.Count ?? 0)</span>
+                    </div>
+                    
+                    <div class="kanban-tasks" id="tasks-@column.Id" data-column-id="@column.Id">
+                        @if (column.Tasks != null && column.Tasks.Any())
+                        {
+                            @foreach (var task in column.Tasks.OrderBy(t => t.CreatedAt))
+                            {
+                                <div class="kanban-task-card" data-task-id="@task.Id" onclick="openTaskDetails(@task.Id)">
+                                    <div class="kanban-task-header">
+                                        <h6 class="kanban-task-title">@task.Title</h6>
+                                        <span class="priority-badge priority-@task.Priority.ToString().ToLower()">
+                                            @(task.Priority == TaskFlow.Models.Priority.High ? "🔥" : task.Priority == TaskFlow.Models.Priority.Medium ? "⚡" : "✓")
+                                        </span>
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(task.Description))
+                                    {
+                                        <p class="kanban-task-description">
+                                            @(task.Description.Length > 60 ? task.Description.Substring(0, 60) + "..." : task.Description)
+                                        </p>
+                                    }
+                                    <div class="kanban-task-footer">
+                                        @if (task.DueDate.HasValue)
+                                        {
+                                            var isOverdue = task.DueDate.Value < DateTime.Now && task.Column.Name != "Terminé";
+                                            <span class="task-date @(isOverdue ? "text-danger" : "")">
+                                                <i class="bi bi-calendar3"></i> @task.DueDate.Value.ToString("dd/MM/yyyy")
+                                            </span>
+                                        }
+                                        @if (task.AssignedTo != null)
+                                        {
+                                            <span class="task-assignee">
+                                                <i class="bi bi-person-circle"></i> @(task.AssignedTo.Name.Length > 10 ? task.AssignedTo.Name.Substring(0, 10) + "..." : task.AssignedTo.Name)
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                    
+                    <button class="btn-add-task" onclick="showAddTaskModal(@column.Id, '@column.Name', @Model.Id)">
+                        <i class="bi bi-plus-circle"></i> Ajouter une tâche
+                    </button>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="alert alert-info">
+                Aucune colonne configurée. <a asp-action="Edit" asp-route-id="@Model.Id">Ajoutez des colonnes</a> pour commencer.
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Modal pour ajouter une tâche -->
+<div class="modal fade" id="addTaskModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Ajouter une Tâche - <span id="modalColumnName"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="quick-task-form">
+                    <input type="hidden" id="task-column-id" />
+                    <input type="hidden" id="task-board-id" />
+                    
+                    <div class="form-group mb-3">
+                        <label for="task-title" class="form-label">Titre *</label>
+                        <input type="text" class="form-control" id="task-title" required placeholder="Ex: Implémenter la fonctionnalité X" />
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group mb-3">
+                                <label for="task-priority" class="form-label">Priorité</label>
+                                <select class="form-select" id="task-priority">
+                                    <option value="1">Basse</option>
+                                    <option value="2" selected>Moyenne</option>
+                                    <option value="3">Élevée</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group mb-3">
+                                <label for="task-due-date" class="form-label">Date d'échéance</label>
+                                <input type="date" class="form-control" id="task-due-date" />
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group mb-3">
+                        <label for="task-description" class="form-label">Description</label>
+                        <textarea class="form-control" id="task-description" rows="3" placeholder="Description optionnelle..."></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-primary" onclick="createQuickTask()">
+                    <i class="bi bi-plus-circle"></i> Créer la tâche
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal pour les détails de tâche (Style Jira) -->
+<div class="modal fade" id="taskDetailsModal" tabindex="-1" aria-labelledby="taskDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title" id="taskDetailsModalLabel">
+                    <span id="task-modal-title">Chargement...</span>
+                    <span id="task-modal-id" class="text-muted small ms-2"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="task-details-loading" class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Chargement...</span>
+                    </div>
+                </div>
+                <div id="task-details-content" style="display: none;">
+                    <!-- Navigation par onglets -->
+                    <ul class="nav nav-tabs mb-4" id="taskDetailsTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="details-tab" data-bs-toggle="tab" data-bs-target="#details-pane" type="button" role="tab">
+                                <i class="bi bi-info-circle"></i> Détails
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="comments-tab" data-bs-toggle="tab" data-bs-target="#comments-pane" type="button" role="tab">
+                                <i class="bi bi-chat-dots"></i> Commentaires <span id="comments-count-badge" class="badge bg-secondary ms-1">0</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="activity-tab" data-bs-toggle="tab" data-bs-target="#activity-pane" type="button" role="tab">
+                                <i class="bi bi-clock-history"></i> Historique
+                            </button>
+                        </li>
+                    </ul>
+
+                    <!-- Contenu des onglets -->
+                    <div class="tab-content" id="taskDetailsTabContent">
+                        <!-- Onglet Détails -->
+                        <div class="tab-pane fade show active" id="details-pane" role="tabpanel">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <div class="mb-4">
+                                        <label class="form-label fw-bold">Description</label>
+                                        <div id="task-description-content" class="p-3 bg-light rounded">
+                                            <p class="text-muted mb-0">Aucune description</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="card">
+                                        <div class="card-header bg-light">
+                                            <h6 class="mb-0">Informations</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <div class="mb-3">
+                                                <label class="form-label small text-muted">Priorité</label>
+                                                <div id="task-priority-display"></div>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label small text-muted">Statut</label>
+                                                <div id="task-column-display"></div>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label small text-muted">Assigné à</label>
+                                                <div id="task-assignee-display">
+                                                    <select class="form-select form-select-sm" id="task-assignee-select">
+                                                        <option value="">Non assigné</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label small text-muted">Date d'échéance</label>
+                                                <input type="date" class="form-control form-control-sm" id="task-due-date-edit" />
+                                            </div>
+                                            <div class="mt-3">
+                                                <button type="button" class="btn btn-primary btn-sm w-100" onclick="saveTaskDetails()">
+                                                    <i class="bi bi-save"></i> Enregistrer
+                                                </button>
+                                                <a id="task-full-details-link" href="#" class="btn btn-outline-secondary btn-sm w-100 mt-2" target="_blank">
+                                                    <i class="bi bi-box-arrow-up-right"></i> Voir la page complète
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Onglet Commentaires -->
+                        <div class="tab-pane fade" id="comments-pane" role="tabpanel">
+                            <div id="task-comments-list" class="mb-4">
+                                <p class="text-muted text-center py-4">Chargement des commentaires...</p>
+                            </div>
+                            <hr />
+                            <form id="task-comment-form">
+                                <input type="hidden" id="task-comment-task-id" />
+                                <input type="hidden" id="task-comment-author-id" value="1" />
+                                <div class="mb-3">
+                                    <label for="task-comment-content" class="form-label">Ajouter un commentaire</label>
+                                    <textarea class="form-control" id="task-comment-content" rows="3" placeholder="Écrivez votre commentaire..."></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-send"></i> Ajouter le commentaire
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Onglet Historique -->
+                        <div class="tab-pane fade" id="activity-pane" role="tabpanel">
+                            <div id="task-activity-list">
+                                <p class="text-muted text-center py-4">Chargement de l'historique...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @Html.AntiForgeryToken()
+    <!-- SortableJS pour le drag & drop -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    
+    <script>
+        var boardId = @Model.Id;
+        
+        function getAntiForgeryToken() {
+            return $('input[name="__RequestVerificationToken"]').val();
+        }
+        
+        // Initialiser le drag & drop avec SortableJS
+        document.addEventListener('DOMContentLoaded', function() {
+            @if (Model.Columns != null && Model.Columns.Any())
+            {
+                @foreach (var column in Model.Columns.OrderBy(c => c.Position))
+                {
+                    <text>
+                    new Sortable(document.getElementById('tasks-@column.Id'), {
+                        group: 'kanban',
+                        animation: 150,
+                        ghostClass: 'sortable-ghost',
+                        dragClass: 'sortable-drag',
+                        onEnd: function(evt) {
+                            var taskId = evt.item.getAttribute('data-task-id');
+                            var newColumnId = evt.to.getAttribute('data-column-id');
+                            var oldColumnId = evt.from.getAttribute('data-column-id');
+                            
+                            if (newColumnId !== oldColumnId) {
+                                moveTask(taskId, newColumnId);
+                            }
+                        }
+                    });
+                    </text>
+                }
+            }
+        });
+        
+        function moveTask(taskId, newColumnId) {
+            $.ajax({
+                url: '/Tasks/MoveTask',
+                method: 'POST',
+                contentType: 'application/x-www-form-urlencoded; charset=UTF-8',
+                data: {
+                    taskId: taskId,
+                    columnId: newColumnId,
+                    userId: 1 // TODO: Récupérer l'ID de l'utilisateur connecté
+                },
+                success: function(response) {
+                    if (response && response.success) {
+                        // Mettre à jour le compteur de tâches
+                        updateTaskCounts();
+                    } else {
+                        console.error('Erreur lors du déplacement de la tâche:', response?.message || 'Erreur inconnue');
+                        // Recharger en cas d'erreur
+                        setTimeout(function() {
+                            location.reload();
+                        }, 1000);
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('Erreur AJAX:', error, xhr.responseText);
+                    // En cas d'erreur, recharger la page pour synchroniser
+                    setTimeout(function() {
+                        location.reload();
+                    }, 1000);
+                }
+            });
+        }
+        
+        function updateTaskCounts() {
+            $('.kanban-column').each(function() {
+                var count = $(this).find('.kanban-task-card').length;
+                $(this).find('.kanban-column-count').text(count);
+            });
+        }
+        
+        function showAddTaskModal(columnId, columnName, boardId) {
+            $('#task-column-id').val(columnId);
+            $('#task-board-id').val(boardId);
+            $('#modalColumnName').text(columnName);
+            $('#task-title').val('');
+            $('#task-description').val('');
+            $('#task-priority').val('2');
+            $('#task-due-date').val('');
+            
+            var modal = new bootstrap.Modal(document.getElementById('addTaskModal'));
+            modal.show();
+        }
+        
+        function createQuickTask() {
+            var columnId = $('#task-column-id').val();
+            var title = $('#task-title').val();
+            var description = $('#task-description').val();
+            var priority = parseInt($('#task-priority').val());
+            var dueDate = $('#task-due-date').val();
+            
+            // Validation
+            if (!title.trim()) {
+                alert('Veuillez saisir un titre pour la tâche.');
+                return;
+            }
+            
+            if (!columnId || columnId === '' || isNaN(parseInt(columnId))) {
+                alert('Erreur: Colonne non spécifiée. Veuillez réessayer.');
+                console.error('ColumnId manquant:', columnId);
+                return;
+            }
+            
+            var token = getAntiForgeryToken();
+            if (!token) {
+                alert('Erreur: Token de sécurité introuvable. Veuillez recharger la page.');
+                return;
+            }
+            
+            // Préparer les données - utiliser $.param pour sérialiser correctement
+            var formData = {
+                Title: title.trim(),
+                Description: (description || '').trim(),
+                Priority: priority,
+                ColumnId: parseInt(columnId),
+                __RequestVerificationToken: token
+            };
+            
+            // Ajouter DueDate seulement si une date est fournie
+            if (dueDate && dueDate.trim()) {
+                formData.DueDate = dueDate;
+            }
+            
+            console.log('Envoi des données:', formData); // Debug
+            console.log('ColumnId valeur:', formData.ColumnId, 'Type:', typeof formData.ColumnId); // Debug spécifique
+            
+            // Sérialiser les données manuellement pour s'assurer que ColumnId est bien envoyé
+            var serializedData = 'Title=' + encodeURIComponent(formData.Title) +
+                                '&Description=' + encodeURIComponent(formData.Description) +
+                                '&Priority=' + formData.Priority +
+                                '&ColumnId=' + formData.ColumnId +
+                                '&__RequestVerificationToken=' + encodeURIComponent(formData.__RequestVerificationToken);
+            
+            if (formData.DueDate) {
+                serializedData += '&DueDate=' + encodeURIComponent(formData.DueDate);
+            }
+            
+            console.log('Données sérialisées:', serializedData); // Debug
+            
+            $.ajax({
+                url: '/Tasks/Create',
+                method: 'POST',
+                contentType: 'application/x-www-form-urlencoded; charset=UTF-8',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                data: serializedData,
+                success: function(response) {
+                    if (response && response.success) {
+                        var modalElement = document.getElementById('addTaskModal');
+                        var modal = bootstrap.Modal.getInstance(modalElement);
+                        if (modal) {
+                            modal.hide();
+                        }
+                        location.reload();
+                    } else {
+                        var errorMsg = 'Erreur lors de la création de la tâche.\n\n';
+                        if (response && response.errors && response.errors.length > 0) {
+                            errorMsg += 'Détails:\n' + response.errors.join('\n');
+                        } else {
+                            errorMsg += 'Veuillez vérifier que tous les champs sont correctement remplis.';
+                        }
+                        alert(errorMsg);
+                        console.error('Erreur de création:', response);
+                    }
+                },
+                error: function(xhr, status, error) {
+                    var errorMsg = 'Erreur lors de la création de la tâche.\n\n';
+                    console.error('Erreur AJAX complète:', {
+                        status: xhr.status,
+                        statusText: xhr.statusText,
+                        responseText: xhr.responseText,
+                        error: error
+                    });
+                    
+                    if (xhr.responseJSON && xhr.responseJSON.errors) {
+                        errorMsg += 'Détails:\n' + xhr.responseJSON.errors.join('\n');
+                    } else if (xhr.responseText) {
+                        try {
+                            var response = JSON.parse(xhr.responseText);
+                            if (response.errors && response.errors.length > 0) {
+                                errorMsg += 'Détails:\n' + response.errors.join('\n');
+                            } else if (response.message) {
+                                errorMsg += response.message;
+                            } else {
+                                errorMsg += 'Erreur serveur: ' + xhr.statusText;
+                            }
+                        } catch (e) {
+                            errorMsg += 'Erreur serveur: ' + xhr.statusText + ' (Code: ' + xhr.status + ')';
+                        }
+                    } else {
+                        errorMsg += 'Erreur de connexion au serveur.';
+                    }
+                    alert(errorMsg);
+                }
+            });
+        }
+        
+        var currentTaskId = null;
+        var currentTaskData = null;
+        
+        function openTaskDetails(taskId) {
+            currentTaskId = taskId;
+            var modal = new bootstrap.Modal(document.getElementById('taskDetailsModal'));
+            modal.show();
+            loadTaskDetails(taskId);
+        }
+        
+        function loadTaskDetails(taskId) {
+            $('#task-details-loading').show();
+            $('#task-details-content').hide();
+            
+            $.ajax({
+                url: '/Tasks/Details/' + taskId,
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                success: function(response) {
+                    if (response && response.success && response.task) {
+                        currentTaskData = response;
+                        populateTaskModal(response);
+                        $('#task-details-loading').hide();
+                        $('#task-details-content').show();
+                    } else {
+                        alert('Erreur lors du chargement des détails de la tâche.');
+                        $('#task-details-loading').hide();
+                    }
+                },
+                error: function() {
+                    alert('Erreur lors du chargement des détails de la tâche.');
+                    $('#task-details-loading').hide();
+                }
+            });
+        }
+        
+        function populateTaskModal(data) {
+            var task = data.task;
+            
+            // Titre et ID
+            $('#task-modal-title').text(task.title);
+            $('#task-modal-id').text('#' + task.id);
+            
+            // Description
+            if (task.description && task.description.trim()) {
+                $('#task-description-content').html('<p class="mb-0">' + escapeHtml(task.description) + '</p>');
+            } else {
+                $('#task-description-content').html('<p class="text-muted mb-0">Aucune description</p>');
+            }
+            
+            // Priorité
+            var priorityClass = task.priorityValue === 3 ? 'bg-danger' : task.priorityValue === 2 ? 'bg-warning' : 'bg-success';
+            var priorityText = task.priorityValue === 3 ? 'Élevée' : task.priorityValue === 2 ? 'Moyenne' : 'Basse';
+            $('#task-priority-display').html('<span class="badge ' + priorityClass + '">' + priorityText + '</span>');
+            
+            // Colonne
+            $('#task-column-display').html('<span class="badge bg-info">' + escapeHtml(task.columnName) + '</span>');
+            
+            // Assigné à
+            var assigneeSelect = $('#task-assignee-select');
+            assigneeSelect.empty();
+            assigneeSelect.append('<option value="">Non assigné</option>');
+            if (data.members) {
+                data.members.forEach(function(member) {
+                    var selected = task.assignedToId === member.id ? 'selected' : '';
+                    assigneeSelect.append('<option value="' + member.id + '" ' + selected + '>' + escapeHtml(member.name) + '</option>');
+                });
+            }
+            
+            // Date d'échéance
+            $('#task-due-date-edit').val(task.dueDate || '');
+            
+            // Lien vers la page complète
+            $('#task-full-details-link').attr('href', '/Tasks/Details/' + task.id);
+            
+            // Commentaires
+            populateComments(task.comments || []);
+            
+            // Historique
+            populateActivity(task.activityLogs || []);
+        }
+        
+        function populateComments(comments) {
+            var commentsList = $('#task-comments-list');
+            var count = comments.length;
+            $('#comments-count-badge').text(count);
+            
+            if (count === 0) {
+                commentsList.html('<p class="text-muted text-center py-4">Aucun commentaire pour le moment.</p>');
+                return;
+            }
+            
+            var html = '';
+            comments.forEach(function(comment) {
+                html += '<div class="comment-item mb-3 p-3 border rounded" data-comment-id="' + comment.id + '">';
+                html += '<div class="d-flex justify-content-between align-items-start">';
+                html += '<div class="flex-grow-1">';
+                html += '<div class="d-flex align-items-center mb-2">';
+                html += '<strong>' + escapeHtml(comment.authorName) + '</strong>';
+                html += '<span class="text-muted ms-2 small">' + comment.createdAt + '</span>';
+                html += '</div>';
+                html += '<p class="mb-0">' + escapeHtml(comment.content) + '</p>';
+                html += '</div>';
+                html += '</div>';
+                html += '</div>';
+            });
+            commentsList.html(html);
+        }
+        
+        function populateActivity(activityLogs) {
+            var activityList = $('#task-activity-list');
+            
+            if (activityLogs.length === 0) {
+                activityList.html('<p class="text-muted text-center py-4">Aucun historique disponible.</p>');
+                return;
+            }
+            
+            var html = '<div class="timeline">';
+            activityLogs.forEach(function(log) {
+                html += '<div class="timeline-item mb-3">';
+                html += '<div class="d-flex align-items-start">';
+                html += '<div class="timeline-icon me-3">';
+                html += '<i class="bi bi-circle-fill text-primary" style="font-size: 0.5rem;"></i>';
+                html += '</div>';
+                html += '<div class="flex-grow-1">';
+                html += '<div class="d-flex justify-content-between align-items-start">';
+                html += '<div>';
+                html += '<strong>' + escapeHtml(log.userName) + '</strong>';
+                html += '<span class="text-muted ms-2 small">' + log.createdAt + '</span>';
+                html += '</div>';
+                html += '<span class="badge bg-secondary">' + escapeHtml(log.action) + '</span>';
+                html += '</div>';
+                html += '<p class="mb-0 mt-1">' + escapeHtml(log.description) + '</p>';
+                html += '</div>';
+                html += '</div>';
+                html += '</div>';
+            });
+            html += '</div>';
+            activityList.html(html);
+        }
+        
+        function saveTaskDetails() {
+            if (!currentTaskId || !currentTaskData) return;
+            
+            var assigneeId = $('#task-assignee-select').val() || null;
+            var dueDate = $('#task-due-date-edit').val() || null;
+            
+            // Pour l'instant, on ne sauvegarde que l'assigné et la date d'échéance
+            // Pour modifier le titre, description, etc., il faut aller sur la page complète
+            $.ajax({
+                url: '/Tasks/Edit/' + currentTaskId,
+                method: 'GET',
+                success: function() {
+                    // Rediriger vers la page d'édition
+                    window.open('/Tasks/Edit/' + currentTaskId, '_blank');
+                }
+            });
+        }
+        
+        // Gestion des commentaires dans la modal
+        $('#task-comment-form').on('submit', function(e) {
+            e.preventDefault();
+            
+            var content = $('#task-comment-content').val();
+            var taskId = $('#task-comment-task-id').val() || currentTaskId;
+            var authorId = $('#task-comment-author-id').val();
+            
+            if (!content.trim()) {
+                alert('Veuillez saisir un commentaire.');
+                return;
+            }
+            
+            $.ajax({
+                url: '/Comments/Create',
+                method: 'POST',
+                data: {
+                    Content: content,
+                    TaskItemId: taskId,
+                    AuthorId: authorId,
+                    __RequestVerificationToken: getAntiForgeryToken()
+                },
+                success: function(response) {
+                    if (response.success) {
+                        $('#task-comment-content').val('');
+                        // Recharger les détails de la tâche pour mettre à jour les commentaires
+                        loadTaskDetails(currentTaskId);
+                    } else {
+                        alert('Erreur lors de l\'ajout du commentaire.');
+                    }
+                },
+                error: function() {
+                    alert('Erreur lors de l\'ajout du commentaire.');
+                }
+            });
+        });
+        
+        // Initialiser l'ID de la tâche dans le formulaire de commentaire quand la modal s'ouvre
+        $('#taskDetailsModal').on('show.bs.modal', function() {
+            if (currentTaskId) {
+                $('#task-comment-task-id').val(currentTaskId);
+            }
+        });
+        
+        function escapeHtml(text) {
+            var map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text ? text.replace(/[&<>"']/g, function(m) { return map[m]; }) : '';
+        }
+    </script>
+}

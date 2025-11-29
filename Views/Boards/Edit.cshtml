@@ -1,0 +1,100 @@
+@model TaskFlow.Models.Board
+@{
+    ViewData["Title"] = "Modifier le Tableau";
+}
+
+<h1>Modifier le Tableau</h1>
+
+<hr />
+<div class="row">
+    <div class="col-md-8">
+        <form asp-action="Edit">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="CreatedAt" />
+            
+            <div class="form-group mb-3">
+                <label asp-for="Name" class="control-label">Nom du Tableau *</label>
+                <input asp-for="Name" class="form-control" />
+                <span asp-validation-for="Name" class="text-danger"></span>
+            </div>
+            
+            <div class="form-group mb-3">
+                <label asp-for="Description" class="control-label">Description</label>
+                <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                <span asp-validation-for="Description" class="text-danger"></span>
+            </div>
+            
+            <div class="form-group mb-3">
+                <label asp-for="Color" class="control-label">Couleur</label>
+                <input type="color" asp-for="Color" class="form-control form-control-color" />
+                <span asp-validation-for="Color" class="text-danger"></span>
+            </div>
+            
+            <div class="form-group mb-4">
+                <input type="submit" value="Enregistrer" class="btn btn-primary" />
+                <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">Annuler</a>
+            </div>
+        </form>
+
+        <hr />
+        
+        <h4>Gestion des Colonnes</h4>
+        <div class="mb-3">
+            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addColumnModal">
+                <i class="bi bi-plus-circle"></i> Ajouter une Colonne
+            </button>
+        </div>
+
+        @if (Model.Columns != null && Model.Columns.Any())
+        {
+            <div class="list-group">
+                @foreach (var column in Model.Columns.OrderBy(c => c.Position))
+                {
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>
+                            <strong>@column.Name</strong>
+                            <small class="text-muted">(Position: @column.Position)</small>
+                        </span>
+                        <form asp-action="DeleteColumn" method="post" class="d-inline" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cette colonne ? Toutes les tâches qu\'elle contient seront également supprimées.');">
+                            <input type="hidden" name="columnId" value="@column.Id" />
+                            <input type="hidden" name="boardId" value="@Model.Id" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-trash"></i> Supprimer
+                            </button>
+                        </form>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Modal pour ajouter une colonne -->
+<div class="modal fade" id="addColumnModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="AddColumn" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title">Ajouter une Colonne</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="boardId" value="@Model.Id" />
+                    <div class="form-group">
+                        <label for="columnName" class="form-label">Nom de la Colonne</label>
+                        <input type="text" class="form-control" id="columnName" name="columnName" required placeholder="Ex: En révision" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Ajouter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}

@@ -1,0 +1,41 @@
+@model TaskFlow.Models.Member
+@{
+    ViewData["Title"] = "Ajouter un Membre";
+}
+
+<h4>Ajouter un Nouveau Membre</h4>
+<hr />
+<div class="row">
+    <div class="col-md-6">
+        <form asp-action="Create">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            
+            <div class="form-group mb-3">
+                <label asp-for="Name" class="control-label">Nom *</label>
+                <input asp-for="Name" class="form-control" placeholder="Ex: Jean Dupont" />
+                <span asp-validation-for="Name" class="text-danger"></span>
+            </div>
+            
+            <div class="form-group mb-3">
+                <label asp-for="Email" class="control-label">Email *</label>
+                <input type="email" asp-for="Email" class="form-control" placeholder="exemple@email.com" />
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+            
+            <div class="form-group mb-3">
+                <label asp-for="AvatarUrl" class="control-label">URL de l'avatar</label>
+                <input asp-for="AvatarUrl" class="form-control" placeholder="https://..." />
+                <span asp-validation-for="AvatarUrl" class="text-danger"></span>
+            </div>
+            
+            <div class="form-group">
+                <input type="submit" value="Créer" class="btn btn-primary" />
+                <a asp-action="Index" class="btn btn-secondary">Annuler</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}

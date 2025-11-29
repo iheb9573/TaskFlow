@@ -1,0 +1,69 @@
+@model TaskFlow.Models.TaskItem
+@{
+    ViewData["Title"] = "Créer une Tâche";
+    var columnId = ViewBag.ColumnId as int? ?? 0;
+    var boardId = ViewBag.BoardId as int? ?? 0;
+}
+
+<h4>Créer une Nouvelle Tâche</h4>
+<hr />
+<div class="row">
+    <div class="col-md-8">
+        <form asp-action="Create">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            
+            <input type="hidden" asp-for="ColumnId" value="@columnId" />
+            
+            <div class="form-group mb-3">
+                <label asp-for="Title" class="control-label">Titre de la Tâche *</label>
+                <input asp-for="Title" class="form-control" placeholder="Ex: Implémenter la fonctionnalité X" />
+                <span asp-validation-for="Title" class="text-danger"></span>
+            </div>
+            
+            <div class="form-group mb-3">
+                <label asp-for="Description" class="control-label">Description</label>
+                <textarea asp-for="Description" class="form-control" rows="4" placeholder="Description détaillée de la tâche..."></textarea>
+                <span asp-validation-for="Description" class="text-danger"></span>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="Priority" class="control-label">Priorité</label>
+                        <select asp-for="Priority" class="form-select">
+                            <option value="@Priority.Low">Basse</option>
+                            <option value="@Priority.Medium" selected>Moyenne</option>
+                            <option value="@Priority.High">Élevée</option>
+                        </select>
+                        <span asp-validation-for="Priority" class="text-danger"></span>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="DueDate" class="control-label">Date d'échéance</label>
+                        <input type="date" asp-for="DueDate" class="form-control" />
+                        <span asp-validation-for="DueDate" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="form-group mb-3">
+                <label asp-for="AssignedToId" class="control-label">Assigné à</label>
+                <select asp-for="AssignedToId" class="form-select" asp-items="ViewBag.Members">
+                    <option value="">-- Non assigné --</option>
+                </select>
+                <span asp-validation-for="AssignedToId" class="text-danger"></span>
+            </div>
+            
+            <div class="form-group">
+                <input type="submit" value="Créer la Tâche" class="btn btn-primary" />
+                <a asp-controller="Boards" asp-action="Details" asp-route-id="@boardId" class="btn btn-secondary">Annuler</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}

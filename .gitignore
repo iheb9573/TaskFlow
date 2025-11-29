@@ -1,0 +1,131 @@
+## Ignorer les fichiers de configuration utilisateur
+*.user
+*.userosscache
+*.sln.docstates
+
+## Ignorer les fichiers de résultats de build
+bin/
+obj/
+
+## Ignorer les fichiers de débogage
+*.pdb
+*.exe
+*.dll
+
+## Ignorer les fichiers de publication
+publish/
+
+## Ignorer les fichiers temporaires
+*.tmp
+*.temp
+[Tt]emp/
+[Tt]mp/
+
+## Ignorer les fichiers de cache
+.cache/
+*.cache
+
+## Ignorer les fichiers de paramètres de lancement
+Properties/launchSettings.json
+
+## Ignorer les fichiers de configuration (sauf les templates)
+appsettings.*.json
+!appsettings.json
+!appsettings.*.sample.json
+
+## Ignorer les fichiers de base de données locale
+*.mdf
+*.ldf
+*.sdf
+
+## Ignorer les fichiers de migration (optionnel - à garder si vous voulez versionner les migrations)
+# Migrations/
+
+## Ignorer les packages NuGet
+*.nupkg
+**/packages/*
+!**/packages/build/
+
+## Ignorer les fichiers Rider
+.idea/
+*.sln.iml
+
+## Ignorer les fichiers VS Code
+.vscode/
+*.code-workspace
+
+## Ignorer les fichiers de cache Rider
+**/*/_ReSharper.*
+**/*/[Tt]est[Rr]esult*
+
+## Ignorer les fichiers de sortie de build
+[Bb]uild/
+[Bb]uildOutput/
+
+## Ignorer les fichiers de déploiement
+*.Backup.*
+_ReSharper.*
+
+## Ignorer les fichiers de cache du projet
+/.vs/
+.vs/
+**/*.vspscc
+**/*.vssscc
+
+## Ignorer les fichiers de cache ASP.NET
+[Tt]askFlow.staticwebassets.endpoints.json
+[Tt]askFlow.staticwebassets.runtime.json
+
+## Ignorer les fichiers de cache Razor
+**/obj/**/Razor/
+**/obj/**/scopedcss/
+
+## Ignorer les fichiers de cache de compilation
+**/obj/**/*.csproj.AssemblyReference.cache
+**/obj/**/*.CoreCompileInputs.cache
+**/obj/**/project.assets.json
+**/obj/**/project.nuget.cache
+
+## Ignorer les fichiers de dépendances
+*.deps.json
+
+## Ignorer les fichiers de configuration runtime
+*.runtimeconfig.json
+
+## Ignorer les fichiers de assets
+**/wwwroot/lib/
+!**/wwwroot/lib/bootstrap/
+!**/wwwroot/lib/jquery/
+!**/wwwroot/lib/jquery-validation/
+!**/wwwroot/lib/jquery-validation-unobtrusive/
+
+## Ignorer les fichiers de test personnel dans wwwroot
+**/wwwroot/NouveauFichier1
+**/wwwroot/test.html
+
+## Ignorer les fichiers de cache global NuGet
+.nuget/
+nuget.exe
+
+## Ignorer les fichiers Mac
+.DS_Store
+
+## Ignorer les fichiers Windows
+Thumbs.db
+ehthumbs.db
+
+## Ignorer les fichiers de sauvegarde
+*.bak
+*.backup
+
+## Ignorer les logs
+*.log
+logs/
+
+## Ignorer les certificats
+*.pfx
+*.p12
+*.cer
+*.crt
+*.key
+*.pem
