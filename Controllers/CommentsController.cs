@@ -2,9 +2,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;
 using TaskFlow.Models;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace TaskFlow.Controllers
 {
+    [Authorize]
     public class CommentsController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -17,7 +20,7 @@ namespace TaskFlow.Controllers
         // POST: Comments/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Content,TaskItemId,AuthorId")] Comment comment)
+        public async Task<IActionResult> Create([Bind("Content,TaskItemId")] Comment comment)
         {
             try
             {
@@ -33,11 +36,8 @@ namespace TaskFlow.Controllers
                     comment.Content = Request.Form["Content"].ToString();
                 }
 
-                if (comment.AuthorId == 0 && Request.Form.ContainsKey("AuthorId"))
-                {
-                    int.TryParse(Request.Form["AuthorId"], out int authorId);
-                    comment.AuthorId = authorId;
-                }
+                // Auteur depuis l'utilisateur connecté
+                comment.AuthorId = GetCurrentUserId();
 
                 // Validation manuelle
                 if (string.IsNullOrWhiteSpace(comment.Content))
@@ -53,7 +53,7 @@ namespace TaskFlow.Controllers
 
                 if (comment.AuthorId == 0)
                 {
-                    comment.AuthorId = 1; // Utiliser Jean Dupont par défaut
+                    return Json(new { success = false, message = "Utilisateur non connecté." });
                 }
 
                 comment.CreatedAt = DateTime.Now;
@@ -96,6 +96,16 @@ namespace TaskFlow.Controllers
             {
                 return Json(new { success = false, message = $"Erreur: {ex.Message}" });
             }
+        }
+
+        private int GetCurrentUserId()
+        {
+            var claim = User.FindFirst("MemberId");
+            if (claim != null && int.TryParse(claim.Value, out var id))
+            {
+                return id;
+            }
+            return 0;
         }
 
         // POST: Comments/Delete/5

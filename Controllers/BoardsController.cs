@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;
 using TaskFlow.Models;
+using Microsoft.AspNetCore.Authorization;
 
 namespace TaskFlow.Controllers
 {
+    [Authorize]
     public class BoardsController : Controller
     {
         private readonly ApplicationDbContext _context;

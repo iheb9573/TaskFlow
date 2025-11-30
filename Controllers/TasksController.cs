@@ -3,9 +3,12 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;
 using TaskFlow.Models;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace TaskFlow.Controllers
 {
+    [Authorize]
     public class TasksController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -117,7 +120,7 @@ namespace TaskFlow.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [ActionName("Create")]
-        public async Task<IActionResult> CreatePost(int userId = 1)
+        public async Task<IActionResult> CreatePost()
         {
             try
             {
@@ -182,7 +185,8 @@ namespace TaskFlow.Controllers
                     await _context.SaveChangesAsync();
 
                     // Créer un log d'activité
-                    await CreateActivityLog(taskItem.Id, userId, "Created", $"La tâche '{taskItem.Title}' a été créée");
+                    var currentUserId = GetCurrentUserId();
+                    await CreateActivityLog(taskItem.Id, currentUserId, "Created", $"La tâche '{taskItem.Title}' a été créée");
 
                     // Charger la colonne pour obtenir le BoardId
                     var column = await _context.Columns.Include(c => c.Board).FirstOrDefaultAsync(c => c.Id == taskItem.ColumnId);
@@ -277,7 +281,7 @@ namespace TaskFlow.Controllers
         // POST: Tasks/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Title,Description,Priority,DueDate,ColumnId,AssignedToId,CreatedAt")] TaskItem taskItem, int userId = 1)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Title,Description,Priority,DueDate,ColumnId,AssignedToId,CreatedAt")] TaskItem taskItem)
         {
             // Vérifier que la tâche existe
             var existingTask = await _context.TaskItems
@@ -336,7 +340,8 @@ namespace TaskFlow.Controllers
                         {
                             var oldColumn = await _context.Columns.FindAsync(originalTask.ColumnId);
                             var newColumn = await _context.Columns.FindAsync(taskItem.ColumnId);
-                            await CreateActivityLog(taskItem.Id, userId, "Moved", 
+                            var currentUserId = GetCurrentUserId();
+                            await CreateActivityLog(taskItem.Id, currentUserId, "Moved", 
                                 $"La tâche a été déplacée de '{oldColumn?.Name}' vers '{newColumn?.Name}'");
                         }
 
@@ -345,7 +350,8 @@ namespace TaskFlow.Controllers
                             originalTask.Priority != taskItem.Priority ||
                             originalTask.AssignedToId != taskItem.AssignedToId)
                         {
-                            await CreateActivityLog(taskItem.Id, userId, "Updated", 
+                            var currentUserId2 = GetCurrentUserId();
+                            await CreateActivityLog(taskItem.Id, currentUserId2, "Updated", 
                                 $"La tâche '{taskItem.Title}' a été modifiée");
                         }
                     }
@@ -429,7 +435,7 @@ namespace TaskFlow.Controllers
         // POST: Tasks/MoveTask (AJAX)
         [HttpPost]
         [IgnoreAntiforgeryToken] // Désactiver pour les requêtes AJAX de drag & drop
-        public async Task<IActionResult> MoveTask(int taskId, int columnId, int userId = 1)
+        public async Task<IActionResult> MoveTask(int taskId, int columnId)
         {
             try
             {
@@ -463,7 +469,8 @@ namespace TaskFlow.Controllers
                 await _context.SaveChangesAsync();
 
                 // Créer un log d'activité
-                await CreateActivityLog(taskId, userId, "Moved", 
+                var currentUserId = GetCurrentUserId();
+                await CreateActivityLog(taskId, currentUserId, "Moved", 
                     $"La tâche a été déplacée de '{oldColumn?.Name}' vers '{newColumn.Name}'");
 
                 return Json(new { success = true });
@@ -492,6 +499,16 @@ namespace TaskFlow.Controllers
 
             _context.ActivityLogs.Add(activityLog);
             await _context.SaveChangesAsync();
+        }
+
+        private int GetCurrentUserId()
+        {
+            var claim = User.FindFirst("MemberId");
+            if (claim != null && int.TryParse(claim.Value, out var id))
+            {
+                return id;
+            }
+            return 0;
         }
     }
 }

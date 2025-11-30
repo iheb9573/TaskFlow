@@ -160,7 +160,6 @@
             
             var content = $('#comment-content').val();
             var taskItemId = $('#task-item-id').val();
-            var authorId = $('#author-id').val();
             
             if (!content.trim()) {
                 alert('Veuillez saisir un commentaire.');
@@ -173,7 +172,6 @@
                 data: {
                     Content: content,
                     TaskItemId: taskItemId,
-                    AuthorId: authorId,
                     __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val()
                 },
                 success: function(response) {

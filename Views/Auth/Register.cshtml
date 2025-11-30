@@ -1,0 +1,38 @@
+@{
+    ViewData["Title"] = "Inscription";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header">Inscription</div>
+            <div class="card-body">
+                <form asp-action="Register" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="ReturnUrl" value="@ViewBag.ReturnUrl" />
+
+                    <div class="mb-3">
+                        <label class="form-label">Nom *</label>
+                        <input type="text" name="Name" class="form-control" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Email *</label>
+                        <input type="email" name="Email" class="form-control" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">URL de l'avatar</label>
+                        <input type="text" name="AvatarUrl" class="form-control" />
+                    </div>
+
+                    <div class="mb-2">@Html.ValidationSummary()</div>
+                    <button type="submit" class="btn btn-success w-100">Créer le compte</button>
+                </form>
+            </div>
+        </div>
+        <p class="mt-3 text-center">
+            Déjà un compte ? <a asp-controller="Auth" asp-action="Login">Se connecter</a>
+        </p>
+    </div>
+</div>

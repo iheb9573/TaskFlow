@@ -241,7 +241,6 @@
                             <hr />
                             <form id="task-comment-form">
                                 <input type="hidden" id="task-comment-task-id" />
-                                <input type="hidden" id="task-comment-author-id" value="1" />
                                 <div class="mb-3">
                                     <label for="task-comment-content" class="form-label">Ajouter un commentaire</label>
                                     <textarea class="form-control" id="task-comment-content" rows="3" placeholder="Écrivez votre commentaire..."></textarea>
@@ -314,8 +313,7 @@
                 contentType: 'application/x-www-form-urlencoded; charset=UTF-8',
                 data: {
                     taskId: taskId,
-                    columnId: newColumnId,
-                    userId: 1 // TODO: Récupérer l'ID de l'utilisateur connecté
+                    columnId: newColumnId
                 },
                 success: function(response) {
                     if (response && response.success) {
@@ -640,7 +638,6 @@
             
             var content = $('#task-comment-content').val();
             var taskId = $('#task-comment-task-id').val() || currentTaskId;
-            var authorId = $('#task-comment-author-id').val();
             
             if (!content.trim()) {
                 alert('Veuillez saisir un commentaire.');
@@ -653,7 +650,6 @@
                 data: {
                     Content: content,
                     TaskItemId: taskId,
-                    AuthorId: authorId,
                     __RequestVerificationToken: getAntiForgeryToken()
                 },
                 success: function(response) {
